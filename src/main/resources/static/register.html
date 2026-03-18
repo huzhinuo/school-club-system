@@ -1,0 +1,69 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <meta charset="UTF-8">
+    <title>注册 - 学校社团活动管理系统</title>
+    <link rel="stylesheet" href="https://unpkg.com/element-ui/lib/theme-chalk/index.css">
+    <script src="https://unpkg.com/vue@2/dist/vue.js"></script>
+    <script src="https://unpkg.com/element-ui/lib/index.js"></script>
+    <script src="https://unpkg.com/axios/dist/axios.min.js"></script>
+    <style>
+        body { margin: 0; padding: 0; background: linear-gradient(135deg, #1f4037 0%, #99f2c8 100%); height: 100vh; overflow: hidden; }
+        .register-container { display: flex; justify-content: center; align-items: center; height: 100%; }
+        .register-card { width: 400px; border-radius: 10px; box-shadow: 0 4px 12px rgba(0,0,0,0.15); background: rgba(255, 255, 255, 0.95); }
+        .register-title { text-align: center; font-size: 24px; color: #303133; font-weight: bold; margin-bottom: 20px; }
+        .action-row { display: flex; justify-content: center; margin-top: 15px; }
+    </style>
+</head>
+<body>
+    <div id="app" class="register-container">
+        <el-card class="register-card" :body-style="{ padding: '30px' }">
+            <div class="register-title">创建账号</div>
+            <el-form :model="form" ref="form" label-width="0">
+                <el-form-item>
+                    <el-input v-model="form.username" placeholder="请输入用户名" prefix-icon="el-icon-user"></el-input>
+                </el-form-item>
+                <el-form-item>
+                    <el-input type="password" v-model="form.password" placeholder="请输入密码 (至少6位)" prefix-icon="el-icon-lock" show-password></el-input>
+                </el-form-item>
+                <el-form-item>
+                    <el-button type="primary" @click="register" style="width: 100%; font-size: 16px; background: linear-gradient(to right, #4facfe 0%, #00f2fe 100%); border: none;">注 册</el-button>
+                </el-form-item>
+                <div class="action-row">
+                    <el-link href="login.html" type="primary">已有账号？返回登录</el-link>
+                </div>
+            </el-form>
+        </el-card>
+    </div>
+
+    <script>
+        new Vue({
+            el: '#app',
+            data() {
+                return {
+                    form: {
+                        username: '',
+                        password: ''
+                    }
+                }
+            },
+            methods: {
+                register() {
+                    axios.post('/api/user/register', this.form)
+                        .then(res => {
+                            if (res.data.code === 200) {
+                                this.$message.success('注册成功');
+                                window.location.href = 'login.html';
+                            } else {
+                                this.$message.error(res.data.message);
+                            }
+                        })
+                        .catch(err => {
+                            this.$message.error('系统错误');
+                        });
+                }
+            }
+        })
+    </script>
+</body>
+</html>

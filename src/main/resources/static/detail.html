@@ -1,0 +1,176 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <meta charset="UTF-8">
+    <title>活动详情 - 学校社团活动管理系统</title>
+    <link rel="stylesheet" href="https://unpkg.com/element-ui/lib/theme-chalk/index.css">
+    <script src="https://unpkg.com/vue@2/dist/vue.js"></script>
+    <script src="https://unpkg.com/element-ui/lib/index.js"></script>
+    <script src="https://unpkg.com/axios/dist/axios.min.js"></script>
+    <style>
+        body { margin: 0; padding: 0; background-color: #f0f2f5; font-family: "Helvetica Neue", Helvetica, "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", "微软雅黑", Arial, sans-serif; }
+        .main-container { max-width: 900px; margin: 40px auto; padding: 0 20px; }
+        .activity-header { display: flex; justify-content: space-between; align-items: flex-start; margin-bottom: 20px; }
+        .activity-title { font-size: 28px; font-weight: bold; color: #303133; margin: 0 0 10px 0; }
+        .info-card { margin-bottom: 24px; border-radius: 8px; box-shadow: 0 2px 12px 0 rgba(0,0,0,0.1); }
+        .info-row { display: flex; align-items: center; margin-bottom: 12px; color: #606266; font-size: 15px; }
+        .info-row i { margin-right: 10px; font-size: 18px; color: #409EFF; width: 20px; text-align: center; }
+        .content-section { font-size: 16px; line-height: 1.8; color: #303133; padding: 20px 0; border-top: 1px solid #EBEEF5; margin-top: 20px; }
+        .comment-item { padding: 15px 0; border-bottom: 1px solid #f0f0f0; display: flex; }
+        .avatar-placeholder { width: 40px; height: 40px; border-radius: 50%; background: #409EFF; color: #fff; display: flex; justify-content: center; align-items: center; font-weight: bold; margin-right: 15px; flex-shrink: 0; }
+        .comment-body { flex: 1; }
+        .comment-user { font-weight: bold; color: #333; margin-bottom: 5px; }
+        .comment-time { font-size: 12px; color: #999; margin-top: 5px; }
+        .comment-content { color: #666; font-size: 14px; }
+    </style>
+</head>
+<body>
+    <div id="app" class="main-container">
+        <el-page-header @back="goBack" content="返回首页" style="margin-bottom: 20px;"></el-page-header>
+        
+        <el-card class="info-card" v-if="activity">
+            <div class="activity-header">
+                <div>
+                    <h1 class="activity-title">{{ activity.title }}</h1>
+                    <div style="margin-top: 10px;">
+                        <el-tag effect="dark" size="small">{{ activity.clubName || '社团活动' }}</el-tag>
+                        <el-tag :type="getStatusType(activity.status)" effect="plain" style="margin-left: 10px;">{{ getStatusText(activity.status) }}</el-tag>
+                    </div>
+                </div>
+                <el-button type="primary" size="medium" icon="el-icon-circle-check"
+                           :disabled="activity.status !== 2 || activity.currentPeople >= activity.maxPeople"
+                           @click="signup">
+                    {{ activity.currentPeople >= activity.maxPeople ? '名额已满' : '立即报名' }}
+                </el-button>
+            </div>
+
+            <div style="background: #f9fafc; padding: 20px; border-radius: 4px;">
+                <div class="info-row">
+                    <i class="el-icon-time"></i>
+                    <span>{{ activity.startTime }} ~ {{ activity.endTime }}</span>
+                </div>
+                <div class="info-row">
+                    <i class="el-icon-location-outline"></i>
+                    <span>{{ activity.location || '线上活动' }}</span>
+                </div>
+                <div class="info-row">
+                    <i class="el-icon-user"></i>
+                    <span>已报名 {{ activity.currentPeople }} 人 / 限额 {{ activity.maxPeople }} 人</span>
+                    <el-progress :percentage="Math.min(100, Math.round(activity.currentPeople/activity.maxPeople*100))" :show-text="false" style="width: 100px; margin-left: 15px;" status="success"></el-progress>
+                </div>
+            </div>
+
+            <div class="content-section">
+                <strong>活动详情：</strong>
+                <p style="white-space: pre-wrap;">{{ activity.content }}</p>
+            </div>
+        </el-card>
+
+        <el-card class="info-card">
+            <div slot="header" class="clearfix">
+                <span style="font-weight: bold; font-size: 16px;"><i class="el-icon-chat-dot-square"></i> 互动讨论区</span>
+            </div>
+            
+            <div v-if="comments.length === 0" style="text-align: center; color: #999; padding: 30px;">
+                暂无评论，快来抢沙发吧~
+            </div>
+
+            <div v-for="c in comments" :key="c.id" class="comment-item">
+                <div class="avatar-placeholder">{{ c.userId % 100 }}</div>
+                <div class="comment-body">
+                    <div class="comment-user">用户 {{ c.userId }}</div>
+                    <div class="comment-content">{{ c.content }}</div>
+                    <div class="comment-time">{{ c.createTime }}</div>
+                </div>
+            </div>
+            
+            <div style="margin-top: 30px; background: #f9f9f9; padding: 20px; border-radius: 4px;">
+                <el-input type="textarea" :rows="3" v-model="newComment" placeholder="写下你的想法..."></el-input>
+                <div style="text-align: right; margin-top: 10px;">
+                    <el-button type="primary" size="small" @click="postComment" icon="el-icon-s-promotion">发表评论</el-button>
+                </div>
+            </div>
+        </el-card>
+    </div>
+
+    <script>
+        new Vue({
+            el: '#app',
+            data() {
+                return {
+                    id: new URLSearchParams(window.location.search).get('id'),
+                    activity: null,
+                    comments: [],
+                    newComment: ''
+                }
+            },
+            mounted() {
+                this.loadDetail();
+                this.loadComments();
+            },
+            methods: {
+                loadDetail() {
+                    axios.get('/api/activity/' + this.id).then(res => {
+                        if (res.data.code === 200) {
+                            this.activity = res.data.data;
+                        }
+                    });
+                },
+                loadComments() {
+                    axios.get('/api/comment/list?activityId=' + this.id).then(res => {
+                        if (res.data.code === 200) {
+                            this.comments = res.data.data;
+                        }
+                    });
+                },
+                signup() {
+                    this.$confirm('确定要报名参加这个活动吗?', '提示', {
+                        confirmButtonText: '确定',
+                        cancelButtonText: '取消',
+                        type: 'info'
+                    }).then(() => {
+                        axios.post('/api/registration/signup?activityId=' + this.id).then(res => {
+                            if (res.data.code === 200) {
+                                this.$message.success('报名成功！');
+                                this.loadDetail();
+                            } else {
+                                this.$message.error(res.data.message);
+                            }
+                        });
+                    }).catch(() => {});
+                },
+                postComment() {
+                    if (!this.newComment.trim()) {
+                        this.$message.warning('请输入评论内容');
+                        return;
+                    }
+                    axios.post('/api/comment/create', {
+                        activityId: this.id,
+                        content: this.newComment
+                    }).then(res => {
+                        if (res.data.code === 200) {
+                            this.$message.success('评论已发表');
+                            this.newComment = '';
+                            this.loadComments();
+                        } else {
+                            this.$message.error(res.data.message);
+                        }
+                    });
+                },
+                goBack() {
+                    window.location.href = 'index.html';
+                },
+                getStatusText(status) {
+                    const map = {0:'草稿', 1:'待审批', 2:'已发布', 3:'进行中', 4:'已结束', 5:'已取消'};
+                    return map[status] || '未知';
+                },
+                getStatusType(status) {
+                    if (status === 2) return 'success';
+                    if (status === 4) return 'danger';
+                    return 'info';
+                }
+            }
+        })
+    </script>
+</body>
+</html>
